@@ -31,6 +31,9 @@ class StoreCompanyCarrierSettingsParams extends DTO
 
     protected ?ShippingParcel $parcel = null;
 
+    // From this hour (Kyiv time) a waybill is created with the next day as the send date; null keeps today
+    protected ?int $sendCutoffHour = null;
+
     public function getAccountId(): string
     {
         return $this->accountId;
@@ -69,5 +72,10 @@ class StoreCompanyCarrierSettingsParams extends DTO
     public function getParcel(): ?ShippingParcel
     {
         return $this->parcel;
+    }
+
+    public function getSendCutoffHour(): ?int
+    {
+        return $this->sendCutoffHour;
     }
 }

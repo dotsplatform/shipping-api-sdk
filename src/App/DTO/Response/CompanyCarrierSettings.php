@@ -37,6 +37,8 @@ class CompanyCarrierSettings extends DTO
 
     protected ?ShippingParcel $parcel = null;
 
+    protected ?int $sendCutoffHour = null;
+
     public function getAccountId(): ?string
     {
         return $this->accountId;
@@ -90,5 +92,10 @@ class CompanyCarrierSettings extends DTO
     public function getParcel(): ?ShippingParcel
     {
         return $this->parcel;
+    }
+
+    public function getSendCutoffHour(): ?int
+    {
+        return $this->sendCutoffHour;
     }
 }

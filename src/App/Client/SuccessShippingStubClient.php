@@ -86,6 +86,7 @@ class SuccessShippingStubClient implements ShippingClient
             'payerType' => $params->getPayerType(),
             'paymentControlEnabled' => $params->isPaymentControlEnabled(),
             'parcel' => $parcel?->toArray(),
+            'sendCutoffHour' => $params->getSendCutoffHour(),
         ]);
     }
 

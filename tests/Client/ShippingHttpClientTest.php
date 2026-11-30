@@ -233,6 +233,7 @@ class ShippingHttpClientTest extends TestCase
             'companyId' => self::COMPANY_ID,
             'carrier' => 'nova_poshta',
             'enabled' => true,
+            'sendCutoffHour' => 17,
         ]));
 
         $settings = $client->storeCompanyCarrierSettings(
@@ -252,6 +253,7 @@ class ShippingHttpClientTest extends TestCase
                     'heightMm' => 100,
                     'cargoDescription' => 'Товари',
                 ],
+                'sendCutoffHour' => 17,
             ]),
         );
 
@@ -275,8 +277,10 @@ class ShippingHttpClientTest extends TestCase
                 'heightMm' => 100,
                 'cargoDescription' => 'Товари',
             ],
+            'sendCutoffHour' => 17,
         ], $client->getLastRequestBody());
         $this->assertTrue($settings->isEnabled());
+        $this->assertSame(17, $settings->getSendCutoffHour());
     }
 
     public function testStoreCompanyCarrierSettingsThrowsInvalidCredentialsWhenServiceRejectsKey(): void
