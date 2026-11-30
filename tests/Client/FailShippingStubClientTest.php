@@ -21,4 +21,11 @@ class FailShippingStubClientTest extends TestCase
 
         (new FailShippingStubClient())->getAvailableCarriers();
     }
+
+    public function testCancelOrderShipmentThrowsApiException(): void
+    {
+        $this->expectException(ShippingApiException::class);
+
+        (new FailShippingStubClient())->cancelOrderShipment('order-id');
+    }
 }

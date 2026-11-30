@@ -87,4 +87,9 @@ interface ShippingClient
     public function upsertOrderShipment(string $orderId, UpsertOrderShipmentParams $params): Shipment;
 
     public function findOrderShipment(string $orderId, bool $withCarrierResponse = false): ?Shipment;
+
+    /**
+     * Deletes the waybill at the carrier while the parcel is not handed over; null when the order has no shipment.
+     */
+    public function cancelOrderShipment(string $orderId): ?Shipment;
 }

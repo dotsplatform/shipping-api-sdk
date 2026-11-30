@@ -154,4 +154,13 @@ class SuccessShippingStubClient implements ShippingClient
     {
         return null;
     }
+
+    public function cancelOrderShipment(string $orderId): ?Shipment
+    {
+        return Shipment::fromArray([
+            'id' => self::STUB_SHIPMENT_ID,
+            'orderId' => $orderId,
+            'status' => ShippingShipmentStatus::CANCELLED,
+        ]);
+    }
 }

@@ -644,6 +644,69 @@ class ShippingHttpClientTest extends TestCase
         }
     }
 
+    public function testCancelOrderShipmentPostsToCancelUrl(): void
+    {
+        $client = $this->makeMockedClient($this->makeJsonResponse(200, [
+            'id' => '019a0000-0000-7000-8000-00000000e001',
+            'orderId' => self::ORDER_ID,
+            'carrier' => 'nova_poshta',
+            'status' => 'cancelled',
+            'trackingNumber' => '20450000000000',
+            'lastError' => null,
+            'deletedAt' => '2026-11-30T12:00:03+00:00',
+        ]));
+
+        $shipment = $client->cancelOrderShipment(self::ORDER_ID);
+
+        $request = $client->getLastRequest();
+        $this->assertSame('POST', $request->getMethod());
+        $this->assertSame('/api/v1/orders/'.self::ORDER_ID.'/shipment/cancel', $request->getUri()->getPath());
+        $this->assertSame('test-internal-gateway-token', $request->getHeaderLine('X-Internal-Gateway-Token'));
+        $this->assertSame('cancelled', $shipment?->getStatus());
+        $this->assertSame('2026-11-30T12:00:03+00:00', $shipment?->getDeletedAt());
+    }
+
+    public function testCancelOrderShipmentExpectsCancelFailedLastError(): void
+    {
+        $client = $this->makeMockedClient($this->makeJsonResponse(200, [
+            'id' => '019a0000-0000-7000-8000-00000000e001',
+            'orderId' => self::ORDER_ID,
+            'status' => 'created',
+            'lastError' => ['code' => 'cancel_failed', 'message' => 'Document is in transit'],
+        ]));
+
+        $shipment = $client->cancelOrderShipment(self::ORDER_ID);
+
+        $this->assertSame('created', $shipment?->getStatus());
+        $this->assertSame('cancel_failed', $shipment?->getLastError()?->getCode());
+    }
+
+    public function testCancelOrderShipmentExpectsNullWhenShipmentIsNotFound(): void
+    {
+        $client = $this->makeMockedClient($this->makeJsonResponse(404, [
+            'code' => 'not_found',
+            'message' => 'Shipment not found',
+        ]));
+
+        $this->assertNull($client->cancelOrderShipment(self::ORDER_ID));
+    }
+
+    public function testCancelOrderShipmentThrowsWhenNotFoundResponseHasAnotherCode(): void
+    {
+        $client = $this->makeMockedClient($this->makeJsonResponse(404, [
+            'code' => 'unsupported_carrier',
+            'message' => 'Carrier is not supported',
+        ]));
+
+        try {
+            $client->cancelOrderShipment(self::ORDER_ID);
+            $this->fail('ShippingApiException was not thrown');
+        } catch (ShippingApiException $exception) {
+            $this->assertSame('unsupported_carrier', $exception->getErrorCode());
+            $this->assertSame(404, $exception->getHttpStatus());
+        }
+    }
+
     public function testRequestThrowsApiExceptionWithValidationErrors(): void
     {
         $client = $this->makeMockedClient($this->makeJsonResponse(422, [

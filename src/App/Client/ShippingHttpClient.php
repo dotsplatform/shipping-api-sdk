@@ -51,6 +51,8 @@ class ShippingHttpClient extends HttpClient implements ShippingClient
 
     private const string ORDER_SHIPMENT_URL = '/api/v1/orders/%s/shipment';
 
+    private const string ORDER_SHIPMENT_CANCEL_URL = '/api/v1/orders/%s/shipment/cancel';
+
     private const string WITH_CARRIER_RESPONSE_PARAMETER = 'withCarrierResponse';
 
     private const int NOT_FOUND_HTTP_STATUS = 404;
@@ -202,6 +204,21 @@ class ShippingHttpClient extends HttpClient implements ShippingClient
 
         try {
             $response = $this->get(sprintf(self::ORDER_SHIPMENT_URL, $orderId), $options);
+        } catch (ShippingApiException $exception) {
+            if ($this->isShipmentNotFound($exception)) {
+                return null;
+            }
+
+            throw $exception;
+        }
+
+        return Shipment::fromArray($response);
+    }
+
+    public function cancelOrderShipment(string $orderId): ?Shipment
+    {
+        try {
+            $response = $this->post(sprintf(self::ORDER_SHIPMENT_CANCEL_URL, $orderId));
         } catch (ShippingApiException $exception) {
             if ($this->isShipmentNotFound($exception)) {
                 return null;

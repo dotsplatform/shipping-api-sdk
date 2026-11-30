@@ -100,6 +100,11 @@ class FailShippingStubClient implements ShippingClient
         $this->fail();
     }
 
+    public function cancelOrderShipment(string $orderId): ?Shipment
+    {
+        $this->fail();
+    }
+
     private function fail(): never
     {
         throw new ShippingApiException(

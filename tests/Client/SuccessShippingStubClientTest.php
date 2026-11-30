@@ -65,4 +65,12 @@ class SuccessShippingStubClientTest extends TestCase
     {
         $this->assertNull((new SuccessShippingStubClient())->findOrderShipment('order-id'));
     }
+
+    public function testCancelOrderShipmentExpectsCancelledShipment(): void
+    {
+        $shipment = (new SuccessShippingStubClient())->cancelOrderShipment('order-id');
+
+        $this->assertSame('cancelled', $shipment?->getStatus());
+        $this->assertSame('order-id', $shipment?->getOrderId());
+    }
 }
