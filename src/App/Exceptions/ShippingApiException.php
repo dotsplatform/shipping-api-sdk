@@ -18,6 +18,7 @@ class ShippingApiException extends RuntimeException
         string $message = '',
         private readonly int $httpStatus = 0,
         private readonly array $validationErrors = [],
+        private readonly ?string $reason = null,
     ) {
         parent::__construct($message);
     }
@@ -35,5 +36,10 @@ class ShippingApiException extends RuntimeException
     public function getValidationErrors(): array
     {
         return $this->validationErrors;
+    }
+
+    public function getReason(): ?string
+    {
+        return $this->reason;
     }
 }

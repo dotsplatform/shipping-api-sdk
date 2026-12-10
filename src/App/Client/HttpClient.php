@@ -9,6 +9,7 @@
 
 namespace Dotsplatform\ShippingApiSdk\Client;
 
+use Dotsplatform\ShippingApiSdk\DTO\Response\ShippingDocumentFile;
 use Dotsplatform\ShippingApiSdk\Entities\ShippingApiErrorCode;
 use Dotsplatform\ShippingApiSdk\Exceptions\ShippingApiException;
 use Dotsplatform\ShippingApiSdk\Exceptions\ShippingInvalidCredentialsException;
@@ -29,6 +30,16 @@ abstract class HttpClient
     private const int FIRST_ERROR_HTTP_STATUS = 400;
 
     private const int UNPROCESSABLE_ENTITY_HTTP_STATUS = 422;
+
+    private const string CONTENT_TYPE_HEADER = 'Content-Type';
+
+    private const string CONTENT_DISPOSITION_HEADER = 'Content-Disposition';
+
+    private const string DEFAULT_DOCUMENT_CONTENT_TYPE = 'application/octet-stream';
+
+    private const string DEFAULT_DOCUMENT_FILE_NAME = 'document.pdf';
+
+    private const string CONTENT_DISPOSITION_FILE_NAME_PATTERN = '/filename="?([^";]+)"?/i';
 
     protected string $serviceHost;
 
@@ -83,7 +94,35 @@ abstract class HttpClient
         return $this->request('PUT', $uri, $options);
     }
 
+    protected function patch(string $uri, array $options = []): array
+    {
+        return $this->request('PATCH', $uri, $options);
+    }
+
+    protected function delete(string $uri, array $options = []): array
+    {
+        return $this->request('DELETE', $uri, $options);
+    }
+
+    protected function download(string $uri, array $options = []): ShippingDocumentFile
+    {
+        $response = $this->send('GET', $uri, $options);
+
+        return ShippingDocumentFile::fromArray([
+            'contents' => (string) $response->getBody(),
+            'contentType' => $this->resolveContentType($response),
+            'fileName' => $this->resolveFileName($response),
+        ]);
+    }
+
     private function request(string $method, string $uri, array $options): array
+    {
+        $response = $this->send($method, $uri, $options);
+
+        return $this->decode($response);
+    }
+
+    private function send(string $method, string $uri, array $options): ResponseInterface
     {
         try {
             $response = $this->makeClient()->request($method, $uri, $options);
@@ -93,7 +132,28 @@ abstract class HttpClient
 
         $this->assertSuccessful($response);
 
-        return $this->decode($response);
+        return $response;
+    }
+
+    private function resolveContentType(ResponseInterface $response): string
+    {
+        $contentType = $response->getHeaderLine(self::CONTENT_TYPE_HEADER);
+        if ($contentType === '') {
+            return self::DEFAULT_DOCUMENT_CONTENT_TYPE;
+        }
+
+        return $contentType;
+    }
+
+    private function resolveFileName(ResponseInterface $response): string
+    {
+        $contentDisposition = $response->getHeaderLine(self::CONTENT_DISPOSITION_HEADER);
+        $isFileNameFound = preg_match(self::CONTENT_DISPOSITION_FILE_NAME_PATTERN, $contentDisposition, $matches) === 1;
+        if (! $isFileNameFound) {
+            return self::DEFAULT_DOCUMENT_FILE_NAME;
+        }
+
+        return trim($matches[1]);
     }
 
     private function assertSuccessful(ResponseInterface $response): void
@@ -107,14 +167,15 @@ abstract class HttpClient
         $errorCode = $this->findStringValue($body, 'code');
         $message = $this->findStringValue($body, 'message') ?? 'Shipping API request failed: HTTP '.$httpStatus;
         $validationErrors = $this->findValidationErrors($body);
+        $reason = $this->findStringValue($body, 'reason');
 
         $isInvalidCredentials = $httpStatus === self::UNPROCESSABLE_ENTITY_HTTP_STATUS
             && $errorCode === ShippingApiErrorCode::INVALID_CREDENTIALS;
         if ($isInvalidCredentials) {
-            throw new ShippingInvalidCredentialsException($errorCode, $message, $httpStatus, $validationErrors);
+            throw new ShippingInvalidCredentialsException($errorCode, $message, $httpStatus, $validationErrors, $reason);
         }
 
-        throw new ShippingApiException($errorCode, $message, $httpStatus, $validationErrors);
+        throw new ShippingApiException($errorCode, $message, $httpStatus, $validationErrors, $reason);
     }
 
     private function findStringValue(array $body, string $key): ?string

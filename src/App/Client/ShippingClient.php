@@ -15,6 +15,7 @@ use Dotsplatform\ShippingApiSdk\DTO\Params\SearchSettlementsParams;
 use Dotsplatform\ShippingApiSdk\DTO\Params\SearchStreetsParams;
 use Dotsplatform\ShippingApiSdk\DTO\Params\StoreCompanyAddressCarrierSettingsParams;
 use Dotsplatform\ShippingApiSdk\DTO\Params\StoreCompanyCarrierSettingsParams;
+use Dotsplatform\ShippingApiSdk\DTO\Params\UpdateOrderShipmentParams;
 use Dotsplatform\ShippingApiSdk\DTO\Params\UpsertOrderShipmentParams;
 use Dotsplatform\ShippingApiSdk\DTO\Response\AvailableCarrier;
 use Dotsplatform\ShippingApiSdk\DTO\Response\CheckoutCarrierOption;
@@ -25,6 +26,9 @@ use Dotsplatform\ShippingApiSdk\DTO\Response\SenderCounterparty;
 use Dotsplatform\ShippingApiSdk\DTO\Response\Settlement;
 use Dotsplatform\ShippingApiSdk\DTO\Response\Shipment;
 use Dotsplatform\ShippingApiSdk\DTO\Response\ShipmentEstimate;
+use Dotsplatform\ShippingApiSdk\DTO\Response\ShipmentRegister;
+use Dotsplatform\ShippingApiSdk\DTO\Response\ShipmentUpdateResult;
+use Dotsplatform\ShippingApiSdk\DTO\Response\ShippingDocumentFile;
 use Dotsplatform\ShippingApiSdk\DTO\Response\Street;
 
 interface ShippingClient
@@ -92,4 +96,58 @@ interface ShippingClient
      * Deletes the waybill at the carrier while the parcel is not handed over; null when the order has no shipment.
      */
     public function cancelOrderShipment(string $orderId): ?Shipment;
+
+    /**
+     * Allowed only while the shipment is `created`: the carrier keeps the number when it accepts the update; when it
+     * refuses, the shipment becomes `recreating` and `isRecreationQueued` is true.
+     */
+    public function updateOrderShipment(string $orderId, UpdateOrderShipmentParams $params): ShipmentUpdateResult;
+
+    /**
+     * Deletes the waybill at the carrier without cancelling the order; the shipment becomes `deleted`.
+     */
+    public function deleteOrderShipment(string $orderId): Shipment;
+
+    /**
+     * Tracks the shipment at the carrier now; null when the order has no shipment.
+     */
+    public function refreshOrderShipment(string $orderId): ?Shipment;
+
+    public function downloadOrderShipmentDocument(string $orderId, string $documentType): ShippingDocumentFile;
+
+    /**
+     * @return string[]
+     */
+    public function findCarrierCompanyIds(string $accountId, string $carrier): array;
+
+    /**
+     * @return ShipmentRegister[]
+     */
+    public function findCompanyRegisters(string $companyId, string $carrier): array;
+
+    /**
+     * @return Shipment[]
+     */
+    public function findRegistrableShipments(string $companyId, string $carrier): array;
+
+    /**
+     * @param  string[]  $shipmentIds
+     */
+    public function createShipmentRegister(string $companyId, string $carrier, array $shipmentIds): ShipmentRegister;
+
+    public function findShipmentRegister(string $registerId): ?ShipmentRegister;
+
+    /**
+     * @param  string[]  $shipmentIds
+     */
+    public function addShipmentsToRegister(string $registerId, array $shipmentIds): ShipmentRegister;
+
+    /**
+     * @param  string[]  $shipmentIds
+     */
+    public function removeShipmentsFromRegister(string $registerId, array $shipmentIds): ShipmentRegister;
+
+    public function deleteShipmentRegister(string $registerId): void;
+
+    public function downloadShipmentRegister(string $registerId): ShippingDocumentFile;
 }

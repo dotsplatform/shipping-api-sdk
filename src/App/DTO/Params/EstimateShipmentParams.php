@@ -10,6 +10,7 @@
 namespace Dotsplatform\ShippingApiSdk\DTO\Params;
 
 use Dots\Data\DTO;
+use Dotsplatform\ShippingApiSdk\DTO\Common\ShippingSeat;
 
 class EstimateShipmentParams extends DTO
 {
@@ -24,6 +25,10 @@ class EstimateShipmentParams extends DTO
     protected float $declaredValue;
 
     protected ?float $paymentControlAmount = null;
+
+    // null estimates one seat from the company default parcel
+    /** @var array<mixed>|null ShippingSeat objects or `{weightGrams, lengthMm, widthMm, heightMm}` rows */
+    protected ?array $seats = null;
 
     public function getCompanyAddressId(): string
     {
@@ -53,5 +58,32 @@ class EstimateShipmentParams extends DTO
     public function getPaymentControlAmount(): ?float
     {
         return $this->paymentControlAmount;
+    }
+
+    /**
+     * @return ShippingSeat[]|null
+     */
+    public function getSeats(): ?array
+    {
+        if ($this->seats === null) {
+            return null;
+        }
+
+        return ShippingSeat::fromList($this->seats);
+    }
+
+    public function toArray(): array
+    {
+        $data = parent::toArray();
+        unset($data['seats']);
+
+        $seats = $this->getSeats();
+        if ($seats === null) {
+            return $data;
+        }
+
+        $data['seats'] = ShippingSeat::toRows($seats);
+
+        return $data;
     }
 }

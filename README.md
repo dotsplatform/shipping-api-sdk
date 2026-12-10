@@ -77,12 +77,40 @@ $shipment = $client->upsertOrderShipment($orderId, UpsertOrderShipmentParams::fr
 
 $shipment = $client->findOrderShipment($orderId);        // null when the order has no shipment
 $shipment = $client->findOrderShipment($orderId, true);  // + raw carrier response (monitoring only)
+
+// Monitoring actions (only while `allowedOperations` contains the operation).
+// Only the groups that are given are sent; a null paymentControlAmount is sent only with hasPaymentControlAmount.
+$result = $client->updateOrderShipment($orderId, UpdateOrderShipmentParams::fromArray([
+    'seats' => [['weightGrams' => 1500, 'lengthMm' => 300, 'widthMm' => 200, 'heightMm' => 100]],
+]));
+$result->isRecreationQueued();                            // true: the carrier refused, the waybill is re-created in the background
+// A printed waybill ($shipment->isPrinted(), `printedAt`) cannot be updated at the carrier: the service answers 422
+// `recreate_confirmation_required` until the change is resent with 'confirmRecreate' => true (new number).
+// `recreatedAt` marks a number change; `shipmentRegisterNumber` the register the waybill is in.
+// A waybill in a register is not editable/deletable (`editUnavailableReason` `in_register`, delete 422 `in_register`)
+// until it is removed with removeShipmentsFromRegister() (operation `remove_from_register`).
+$shipment = $client->deleteOrderShipment($orderId);      // status `deleted`, the order is not cancelled
+$shipment = $client->refreshOrderShipment($orderId);     // tracks now; null when the order has no shipment
+$file = $client->downloadOrderShipmentDocument($orderId, ShippingDocumentType::MARKING_100X100);
+$file->getContents(); $file->getContentType(); $file->getFileName();
+
+// Registers (Nova Poshta ScanSheet)
+$companyIds = $client->findCarrierCompanyIds($accountId, ShippingCarrier::NOVA_POSHTA);
+$registers = $client->findCompanyRegisters($companyId, ShippingCarrier::NOVA_POSHTA);
+$candidates = $client->findRegistrableShipments($companyId, ShippingCarrier::NOVA_POSHTA);
+$register = $client->createShipmentRegister($companyId, ShippingCarrier::NOVA_POSHTA, $shipmentIds);
+$register = $client->addShipmentsToRegister($register->getId(), $shipmentIds);
+$register = $client->removeShipmentsFromRegister($register->getId(), $shipmentIds);
+$file = $client->downloadShipmentRegister($register->getId());
+$client->deleteShipmentRegister($register->getId());
 ```
 
 Errors (transport failures and every HTTP status >= 400) throw
 `ShippingApiException` with the service error code (`getErrorCode()`:
 `unsupported_carrier`, `not_found`, `settings_incomplete`, `carrier_error`,
-`validation_failed`), the HTTP status and the validation errors. A rejected
+`validation_failed`, `invalid_shipment_data`, `not_editable`, `not_deletable`,
+`not_printable`, `not_registrable`, `update_failed`, `recreate_confirmation_required`, `in_register`), the HTTP status, the validation errors and the
+detail of an `invalid_shipment_data` refusal (`getReason()`: `postomat_single_seat`, `delivery_mode_disabled`, …). A rejected
 carrier API key on `storeCompanyCarrierSettings` throws
 `ShippingInvalidCredentialsException`.
 

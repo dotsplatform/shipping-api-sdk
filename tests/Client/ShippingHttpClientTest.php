@@ -15,7 +15,9 @@ use Dotsplatform\ShippingApiSdk\DTO\Params\SearchSettlementsParams;
 use Dotsplatform\ShippingApiSdk\DTO\Params\SearchStreetsParams;
 use Dotsplatform\ShippingApiSdk\DTO\Params\StoreCompanyAddressCarrierSettingsParams;
 use Dotsplatform\ShippingApiSdk\DTO\Params\StoreCompanyCarrierSettingsParams;
+use Dotsplatform\ShippingApiSdk\DTO\Params\UpdateOrderShipmentParams;
 use Dotsplatform\ShippingApiSdk\DTO\Params\UpsertOrderShipmentParams;
+use Dotsplatform\ShippingApiSdk\Entities\ShippingApiErrorCode;
 use Dotsplatform\ShippingApiSdk\Exceptions\ShippingApiException;
 use Dotsplatform\ShippingApiSdk\Exceptions\ShippingInvalidCredentialsException;
 use GuzzleHttp\Exception\ConnectException;
@@ -34,6 +36,12 @@ class ShippingHttpClientTest extends TestCase
     private const string ACCOUNT_ID = '019a0000-0000-7000-8000-00000000b001';
 
     private const string ORDER_ID = '019a0000-0000-7000-8000-00000000d001';
+
+    private const string SHIPMENT_ID = '019a0000-0000-7000-8000-00000000e001';
+
+    private const string SECOND_SHIPMENT_ID = '019a0000-0000-7000-8000-00000000e002';
+
+    private const string REGISTER_ID = '019a0000-0000-7000-8000-00000000f001';
 
     public function testRequestExpectsInternalGatewayTokenAndJsonAcceptHeaders(): void
     {
@@ -707,6 +715,539 @@ class ShippingHttpClientTest extends TestCase
         }
     }
 
+    public function testEstimateExpectsSeatsInBodyWhenTheyAreGiven(): void
+    {
+        $client = $this->makeMockedClient($this->makeJsonResponse(200, ['cost' => 120.0, 'currency' => 'UAH']));
+
+        $client->estimate(EstimateShipmentParams::fromArray([
+            'companyAddressId' => self::COMPANY_ADDRESS_ID,
+            'carrier' => 'nova_poshta',
+            'deliveryMode' => 'pickup_point',
+            'settlement' => ['id' => 'settlement-ref'],
+            'declaredValue' => 1250.0,
+            'seats' => [
+                ['weightGrams' => 1500, 'lengthMm' => 300, 'widthMm' => 200, 'heightMm' => 100],
+                ['weightGrams' => 500, 'lengthMm' => 200, 'widthMm' => 150, 'heightMm' => 50],
+            ],
+        ]));
+
+        $this->assertSame([
+            ['weightGrams' => 1500, 'lengthMm' => 300, 'widthMm' => 200, 'heightMm' => 100],
+            ['weightGrams' => 500, 'lengthMm' => 200, 'widthMm' => 150, 'heightMm' => 50],
+        ], $client->getLastRequestBody()['seats']);
+    }
+
+    public function testFindOrderShipmentExpectsNewFieldsMapped(): void
+    {
+        $client = $this->makeMockedClient($this->makeJsonResponse(200, [
+            'id' => self::SHIPMENT_ID,
+            'orderId' => self::ORDER_ID,
+            'status' => 'created',
+            'seats' => [
+                ['weightGrams' => 1500, 'lengthMm' => 300, 'widthMm' => 200, 'heightMm' => 100],
+            ],
+            'declaredValue' => 1250,
+            'paymentControlAmount' => 1250.5,
+            'payerType' => 'recipient',
+            'recipient' => [
+                'lastName' => 'Шевченко',
+                'firstName' => 'Тарас',
+                'middleName' => null,
+                'phone' => '380631234567',
+            ],
+            'destination' => [
+                'settlement' => ['id' => 'settlement-ref', 'name' => 'Київ'],
+                'pickupPoint' => ['id' => 'warehouse-ref'],
+                'address' => null,
+            ],
+            'trackingDetails' => [
+                'seatsAmount' => 1,
+                'factualWeightGrams' => 1450,
+                'amountToPay' => 85.0,
+                'amountPaid' => null,
+                'paymentStatus' => 'Очікує оплату',
+                'scheduledDeliveryDate' => '2026-12-12',
+            ],
+            'allowedOperations' => ['update', 'delete', 'refresh', 'print'],
+            'editUnavailableReason' => null,
+            'shipmentRegisterId' => self::REGISTER_ID,
+            'shipmentRegisterNumber' => '105-83106340',
+            'printedAt' => '2026-12-11T14:40:00+00:00',
+            'recreatedAt' => '2026-12-11T11:53:20+00:00',
+        ]));
+
+        $shipment = $client->findOrderShipment(self::ORDER_ID);
+
+        $seats = $shipment?->getSeats() ?? [];
+        $this->assertCount(1, $seats);
+        $this->assertSame(1500, $seats[0]->getWeightGrams());
+        $this->assertSame(100, $seats[0]->getHeightMm());
+        $this->assertSame(1250.0, $shipment?->getDeclaredValue());
+        $this->assertSame(1250.5, $shipment?->getPaymentControlAmount());
+        $this->assertSame('recipient', $shipment?->getPayerType());
+        $this->assertSame('Шевченко', $shipment?->getRecipient()?->getLastName());
+        $this->assertNull($shipment?->getRecipient()?->getMiddleName());
+        $this->assertSame('warehouse-ref', $shipment?->getDestination()['pickupPoint']['id'] ?? null);
+        $this->assertSame(1450, $shipment?->getTrackingDetails()?->getFactualWeightGrams());
+        $this->assertSame('2026-12-12', $shipment?->getTrackingDetails()?->getScheduledDeliveryDate());
+        $this->assertNull($shipment?->getTrackingDetails()?->getAmountPaid());
+        $this->assertSame(['update', 'delete', 'refresh', 'print'], $shipment?->getAllowedOperations());
+        $this->assertTrue($shipment?->isOperationAllowed('print'));
+        $this->assertFalse($shipment?->isOperationAllowed('create'));
+        $this->assertSame(self::REGISTER_ID, $shipment?->getShipmentRegisterId());
+        $this->assertSame('105-83106340', $shipment?->getShipmentRegisterNumber());
+        $this->assertSame('2026-12-11T14:40:00+00:00', $shipment?->getPrintedAt());
+        $this->assertSame('2026-12-11T11:53:20+00:00', $shipment?->getRecreatedAt());
+        $this->assertTrue($shipment?->isPrinted());
+        $this->assertTrue($shipment?->isInRegister());
+    }
+
+    public function testFindOrderShipmentExpectsDefaultsWhenServiceOmitsNewFields(): void
+    {
+        $client = $this->makeMockedClient($this->makeJsonResponse(200, [
+            'id' => self::SHIPMENT_ID,
+            'orderId' => self::ORDER_ID,
+            'status' => 'created',
+        ]));
+
+        $shipment = $client->findOrderShipment(self::ORDER_ID);
+
+        $this->assertNull($shipment?->getSeats());
+        $this->assertNull($shipment?->getDeclaredValue());
+        $this->assertNull($shipment?->getPaymentControlAmount());
+        $this->assertNull($shipment?->getPayerType());
+        $this->assertNull($shipment?->getRecipient());
+        $this->assertNull($shipment?->getDestination());
+        $this->assertNull($shipment?->getTrackingDetails());
+        $this->assertSame([], $shipment?->getAllowedOperations());
+        $this->assertNull($shipment?->getEditUnavailableReason());
+        $this->assertNull($shipment?->getShipmentRegisterId());
+        $this->assertNull($shipment?->getShipmentRegisterNumber());
+        $this->assertNull($shipment?->getPrintedAt());
+        $this->assertNull($shipment?->getRecreatedAt());
+        $this->assertFalse($shipment?->isPrinted());
+        $this->assertFalse($shipment?->isInRegister());
+    }
+
+    public function testUpdateOrderShipmentExpectsPatchWithOnlyGivenGroupsAndMappedResult(): void
+    {
+        $client = $this->makeMockedClient($this->makeJsonResponse(200, [
+            'shipment' => [
+                'id' => self::SHIPMENT_ID,
+                'orderId' => self::ORDER_ID,
+                'status' => 'recreating',
+                'trackingNumber' => '20450000000000',
+                'allowedOperations' => ['refresh', 'print'],
+                'editUnavailableReason' => 'recreating',
+            ],
+            'isRecreationQueued' => true,
+        ]));
+
+        $result = $client->updateOrderShipment(self::ORDER_ID, UpdateOrderShipmentParams::fromArray([
+            'seats' => [
+                ['weightGrams' => 1500, 'lengthMm' => 300, 'widthMm' => 200, 'heightMm' => 100],
+            ],
+            'recipient' => [
+                'lastName' => 'Шевченко',
+                'firstName' => 'Тарас',
+                'phone' => '380631234567',
+            ],
+        ]));
+
+        $request = $client->getLastRequest();
+        $this->assertSame('PATCH', $request->getMethod());
+        $this->assertSame('/api/v1/orders/'.self::ORDER_ID.'/shipment', $request->getUri()->getPath());
+        $this->assertSame('test-internal-gateway-token', $request->getHeaderLine('X-Internal-Gateway-Token'));
+        $this->assertSame([
+            'seats' => [
+                ['weightGrams' => 1500, 'lengthMm' => 300, 'widthMm' => 200, 'heightMm' => 100],
+            ],
+            'recipient' => [
+                'lastName' => 'Шевченко',
+                'firstName' => 'Тарас',
+                'middleName' => null,
+                'phone' => '380631234567',
+            ],
+        ], $client->getLastRequestBody());
+        $this->assertTrue($result->isRecreationQueued());
+        $this->assertSame('recreating', $result->getShipment()->getStatus());
+        $this->assertSame('recreating', $result->getShipment()->getEditUnavailableReason());
+    }
+
+    public function testUpdateOrderShipmentExpectsConfirmRecreateSentOnlyWhenTrue(): void
+    {
+        $shipmentResponse = [
+            'shipment' => ['id' => self::SHIPMENT_ID, 'orderId' => self::ORDER_ID, 'status' => 'recreating'],
+            'isRecreationQueued' => true,
+        ];
+        $confirmedClient = $this->makeMockedClient($this->makeJsonResponse(200, $shipmentResponse));
+        $notConfirmedClient = $this->makeMockedClient($this->makeJsonResponse(200, $shipmentResponse));
+
+        $confirmedClient->updateOrderShipment(self::ORDER_ID, UpdateOrderShipmentParams::fromArray([
+            'declaredValue' => 900.5,
+            'confirmRecreate' => true,
+        ]));
+        $notConfirmedClient->updateOrderShipment(self::ORDER_ID, UpdateOrderShipmentParams::fromArray([
+            'declaredValue' => 900.5,
+            'confirmRecreate' => false,
+        ]));
+
+        $this->assertSame(['declaredValue' => 900.5, 'confirmRecreate' => true], $confirmedClient->getLastRequestBody());
+        $this->assertSame(['declaredValue' => 900.5], $notConfirmedClient->getLastRequestBody());
+    }
+
+    public function testUpdateOrderShipmentThrowsApiExceptionWhenRecreateConfirmationIsRequired(): void
+    {
+        $client = $this->makeMockedClient($this->makeJsonResponse(422, [
+            'code' => 'recreate_confirmation_required',
+            'message' => 'The waybill was printed',
+        ]));
+
+        try {
+            $client->updateOrderShipment(self::ORDER_ID, UpdateOrderShipmentParams::fromArray([
+                'declaredValue' => 900.0,
+            ]));
+            $this->fail('ShippingApiException was not thrown');
+        } catch (ShippingApiException $exception) {
+            $this->assertSame('recreate_confirmation_required', $exception->getErrorCode());
+            $this->assertSame(422, $exception->getHttpStatus());
+        }
+    }
+
+    public function testUpdateOrderShipmentThrowsApiExceptionWithReasonOfInvalidChange(): void
+    {
+        $client = $this->makeMockedClient($this->makeJsonResponse(422, [
+            'code' => 'invalid_shipment_data',
+            'message' => 'A postomat shipment holds exactly one seat',
+            'reason' => 'postomat_single_seat',
+        ]));
+
+        try {
+            $client->updateOrderShipment(self::ORDER_ID, UpdateOrderShipmentParams::fromArray([
+                'declaredValue' => 900.0,
+            ]));
+            $this->fail('ShippingApiException was not thrown');
+        } catch (ShippingApiException $exception) {
+            $this->assertSame('invalid_shipment_data', $exception->getErrorCode());
+            $this->assertSame('postomat_single_seat', $exception->getReason());
+        }
+    }
+
+    public function testUpdateOrderShipmentThrowsApiExceptionWhenShipmentIsNotEditable(): void
+    {
+        $client = $this->makeMockedClient($this->makeJsonResponse(422, [
+            'code' => 'not_editable',
+            'message' => 'Shipment is handed over',
+        ]));
+
+        try {
+            $client->updateOrderShipment(self::ORDER_ID, UpdateOrderShipmentParams::fromArray([
+                'declaredValue' => 900.0,
+            ]));
+            $this->fail('ShippingApiException was not thrown');
+        } catch (ShippingApiException $exception) {
+            $this->assertSame('not_editable', $exception->getErrorCode());
+            $this->assertSame(422, $exception->getHttpStatus());
+            $this->assertNull($exception->getReason());
+        }
+    }
+
+    public function testDeleteOrderShipmentPostsToDeleteUrl(): void
+    {
+        $client = $this->makeMockedClient($this->makeJsonResponse(200, [
+            'id' => self::SHIPMENT_ID,
+            'orderId' => self::ORDER_ID,
+            'status' => 'deleted',
+            'allowedOperations' => ['create'],
+        ]));
+
+        $shipment = $client->deleteOrderShipment(self::ORDER_ID);
+
+        $request = $client->getLastRequest();
+        $this->assertSame('POST', $request->getMethod());
+        $this->assertSame('/api/v1/orders/'.self::ORDER_ID.'/shipment/delete', $request->getUri()->getPath());
+        $this->assertSame('test-internal-gateway-token', $request->getHeaderLine('X-Internal-Gateway-Token'));
+        $this->assertSame('deleted', $shipment->getStatus());
+        $this->assertSame(['create'], $shipment->getAllowedOperations());
+    }
+
+    public function testRefreshOrderShipmentPostsToRefreshUrl(): void
+    {
+        $client = $this->makeMockedClient($this->makeJsonResponse(200, [
+            'id' => self::SHIPMENT_ID,
+            'orderId' => self::ORDER_ID,
+            'status' => 'in_transit',
+        ]));
+
+        $shipment = $client->refreshOrderShipment(self::ORDER_ID);
+
+        $request = $client->getLastRequest();
+        $this->assertSame('POST', $request->getMethod());
+        $this->assertSame('/api/v1/orders/'.self::ORDER_ID.'/shipment/refresh', $request->getUri()->getPath());
+        $this->assertSame('test-internal-gateway-token', $request->getHeaderLine('X-Internal-Gateway-Token'));
+        $this->assertSame('in_transit', $shipment?->getStatus());
+    }
+
+    public function testRefreshOrderShipmentExpectsNullWhenShipmentIsNotFound(): void
+    {
+        $client = $this->makeMockedClient($this->makeJsonResponse(404, [
+            'code' => 'not_found',
+            'message' => 'Shipment not found',
+        ]));
+
+        $this->assertNull($client->refreshOrderShipment(self::ORDER_ID));
+    }
+
+    public function testDownloadOrderShipmentDocumentExpectsBodyContentTypeAndFileName(): void
+    {
+        $client = $this->makeMockedClient(new Response(200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'attachment; filename="ttn-20450000000000-85x85.pdf"',
+        ], '%PDF-1.4 document'));
+
+        $document = $client->downloadOrderShipmentDocument(self::ORDER_ID, 'marking_85x85');
+
+        $request = $client->getLastRequest();
+        $this->assertSame('GET', $request->getMethod());
+        $this->assertSame(
+            '/api/v1/orders/'.self::ORDER_ID.'/shipment/documents/marking_85x85',
+            $request->getUri()->getPath(),
+        );
+        $this->assertSame('test-internal-gateway-token', $request->getHeaderLine('X-Internal-Gateway-Token'));
+        $this->assertSame('%PDF-1.4 document', $document->getContents());
+        $this->assertSame('application/pdf', $document->getContentType());
+        $this->assertSame('ttn-20450000000000-85x85.pdf', $document->getFileName());
+    }
+
+    public function testDownloadOrderShipmentDocumentExpectsUnquotedFileName(): void
+    {
+        $client = $this->makeMockedClient(new Response(200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'attachment; filename=ttn-20450000000000.pdf',
+        ], '%PDF-1.4 document'));
+
+        $document = $client->downloadOrderShipmentDocument(self::ORDER_ID, 'waybill_a4');
+
+        $this->assertSame('ttn-20450000000000.pdf', $document->getFileName());
+    }
+
+    public function testDownloadOrderShipmentDocumentExpectsDefaultsWhenHeadersAreMissing(): void
+    {
+        $client = $this->makeMockedClient(new Response(200, [], '%PDF-1.4 document'));
+
+        $document = $client->downloadOrderShipmentDocument(self::ORDER_ID, 'waybill_a4');
+
+        $this->assertSame('application/octet-stream', $document->getContentType());
+        $this->assertSame('document.pdf', $document->getFileName());
+    }
+
+    public function testDownloadOrderShipmentDocumentThrowsApiExceptionWithErrorCode(): void
+    {
+        $client = $this->makeMockedClient($this->makeJsonResponse(422, [
+            'code' => 'not_printable',
+            'message' => 'Shipment cannot be printed',
+        ]));
+
+        try {
+            $client->downloadOrderShipmentDocument(self::ORDER_ID, 'waybill_a4');
+            $this->fail('ShippingApiException was not thrown');
+        } catch (ShippingApiException $exception) {
+            $this->assertSame('not_printable', $exception->getErrorCode());
+            $this->assertSame('Shipment cannot be printed', $exception->getMessage());
+            $this->assertSame(422, $exception->getHttpStatus());
+        }
+    }
+
+    public function testFindCarrierCompanyIdsExpectsCompanyIds(): void
+    {
+        $client = $this->makeMockedClient($this->makeJsonResponse(200, [
+            'companyIds' => [self::COMPANY_ID, 12, null],
+        ]));
+
+        $companyIds = $client->findCarrierCompanyIds(self::ACCOUNT_ID, 'nova_poshta');
+
+        $request = $client->getLastRequest();
+        $this->assertSame('GET', $request->getMethod());
+        $this->assertSame(
+            '/api/v1/accounts/'.self::ACCOUNT_ID.'/carriers/nova_poshta/companies',
+            $request->getUri()->getPath(),
+        );
+        $this->assertSame('test-internal-gateway-token', $request->getHeaderLine('X-Internal-Gateway-Token'));
+        $this->assertSame([self::COMPANY_ID], $companyIds);
+    }
+
+    public function testFindCompanyRegistersExpectsMappedRegisters(): void
+    {
+        $client = $this->makeMockedClient($this->makeJsonResponse(200, [
+            'items' => [
+                $this->makeRegisterRow(),
+            ],
+        ]));
+
+        $registers = $client->findCompanyRegisters(self::COMPANY_ID, 'nova_poshta');
+
+        $request = $client->getLastRequest();
+        $this->assertSame('GET', $request->getMethod());
+        $this->assertSame(
+            '/api/v1/companies/'.self::COMPANY_ID.'/carriers/nova_poshta/registers',
+            $request->getUri()->getPath(),
+        );
+        $this->assertSame('test-internal-gateway-token', $request->getHeaderLine('X-Internal-Gateway-Token'));
+        $this->assertCount(1, $registers);
+        $this->assertSame(self::REGISTER_ID, $registers[0]->getId());
+        $this->assertSame(self::COMPANY_ID, $registers[0]->getCompanyId());
+        $this->assertSame('nova_poshta', $registers[0]->getCarrier());
+        $this->assertSame('105-00012345', $registers[0]->getNumber());
+        $this->assertSame('2026-12-10', $registers[0]->getRegisterDate());
+        $this->assertSame('2026-12-10T09:00:00+00:00', $registers[0]->getCreatedAt());
+        $shipments = $registers[0]->getShipments();
+        $this->assertCount(1, $shipments);
+        $this->assertSame(self::SHIPMENT_ID, $shipments[0]->getId());
+        $this->assertSame(self::ORDER_ID, $shipments[0]->getOrderId());
+        $this->assertSame('12345', $shipments[0]->getOrderNumber());
+        $this->assertSame('20450000000000', $shipments[0]->getTrackingNumber());
+        $this->assertSame('created', $shipments[0]->getStatus());
+    }
+
+    public function testFindRegistrableShipmentsExpectsMappedShipments(): void
+    {
+        $client = $this->makeMockedClient($this->makeJsonResponse(200, [
+            'items' => [
+                ['id' => self::SHIPMENT_ID, 'orderId' => self::ORDER_ID, 'status' => 'created'],
+            ],
+        ]));
+
+        $shipments = $client->findRegistrableShipments(self::COMPANY_ID, 'nova_poshta');
+
+        $request = $client->getLastRequest();
+        $this->assertSame('GET', $request->getMethod());
+        $this->assertSame(
+            '/api/v1/companies/'.self::COMPANY_ID.'/carriers/nova_poshta/registrable-shipments',
+            $request->getUri()->getPath(),
+        );
+        $this->assertSame('test-internal-gateway-token', $request->getHeaderLine('X-Internal-Gateway-Token'));
+        $this->assertCount(1, $shipments);
+        $this->assertSame(self::SHIPMENT_ID, $shipments[0]->getId());
+    }
+
+    public function testCreateShipmentRegisterPostsShipmentIds(): void
+    {
+        $client = $this->makeMockedClient($this->makeJsonResponse(201, $this->makeRegisterRow()));
+
+        $register = $client->createShipmentRegister(
+            self::COMPANY_ID,
+            'nova_poshta',
+            [self::SHIPMENT_ID, self::SECOND_SHIPMENT_ID],
+        );
+
+        $request = $client->getLastRequest();
+        $this->assertSame('POST', $request->getMethod());
+        $this->assertSame(
+            '/api/v1/companies/'.self::COMPANY_ID.'/carriers/nova_poshta/registers',
+            $request->getUri()->getPath(),
+        );
+        $this->assertSame('test-internal-gateway-token', $request->getHeaderLine('X-Internal-Gateway-Token'));
+        $this->assertSame(
+            ['shipmentIds' => [self::SHIPMENT_ID, self::SECOND_SHIPMENT_ID]],
+            $client->getLastRequestBody(),
+        );
+        $this->assertSame(self::REGISTER_ID, $register->getId());
+    }
+
+    public function testFindShipmentRegisterExpectsMappedRegister(): void
+    {
+        $client = $this->makeMockedClient($this->makeJsonResponse(200, $this->makeRegisterRow()));
+
+        $register = $client->findShipmentRegister(self::REGISTER_ID);
+
+        $request = $client->getLastRequest();
+        $this->assertSame('GET', $request->getMethod());
+        $this->assertSame('/api/v1/registers/'.self::REGISTER_ID, $request->getUri()->getPath());
+        $this->assertSame('test-internal-gateway-token', $request->getHeaderLine('X-Internal-Gateway-Token'));
+        $this->assertSame('105-00012345', $register?->getNumber());
+    }
+
+    public function testFindShipmentRegisterExpectsNullWhenRegisterIsNotFound(): void
+    {
+        $client = $this->makeMockedClient($this->makeJsonResponse(404, [
+            'code' => 'not_found',
+            'message' => 'Register not found',
+        ]));
+
+        $this->assertNull($client->findShipmentRegister(self::REGISTER_ID));
+    }
+
+    public function testAddShipmentsToRegisterPostsShipmentIds(): void
+    {
+        $client = $this->makeMockedClient($this->makeJsonResponse(200, $this->makeRegisterRow()));
+
+        $register = $client->addShipmentsToRegister(self::REGISTER_ID, [self::SECOND_SHIPMENT_ID]);
+
+        $request = $client->getLastRequest();
+        $this->assertSame('POST', $request->getMethod());
+        $this->assertSame('/api/v1/registers/'.self::REGISTER_ID.'/shipments', $request->getUri()->getPath());
+        $this->assertSame('test-internal-gateway-token', $request->getHeaderLine('X-Internal-Gateway-Token'));
+        $this->assertSame(['shipmentIds' => [self::SECOND_SHIPMENT_ID]], $client->getLastRequestBody());
+        $this->assertSame(self::REGISTER_ID, $register->getId());
+    }
+
+    public function testRemoveShipmentsFromRegisterPostsShipmentIds(): void
+    {
+        $client = $this->makeMockedClient($this->makeJsonResponse(200, $this->makeRegisterRow()));
+
+        $register = $client->removeShipmentsFromRegister(self::REGISTER_ID, [self::SECOND_SHIPMENT_ID]);
+
+        $request = $client->getLastRequest();
+        $this->assertSame('POST', $request->getMethod());
+        $this->assertSame('/api/v1/registers/'.self::REGISTER_ID.'/shipments/remove', $request->getUri()->getPath());
+        $this->assertSame('test-internal-gateway-token', $request->getHeaderLine('X-Internal-Gateway-Token'));
+        $this->assertSame(['shipmentIds' => [self::SECOND_SHIPMENT_ID]], $client->getLastRequestBody());
+        $this->assertSame(self::REGISTER_ID, $register->getId());
+    }
+
+    public function testDeleteShipmentRegisterSendsDeleteRequest(): void
+    {
+        $client = $this->makeMockedClient(new Response(204));
+
+        $client->deleteShipmentRegister(self::REGISTER_ID);
+
+        $request = $client->getLastRequest();
+        $this->assertSame('DELETE', $request->getMethod());
+        $this->assertSame('/api/v1/registers/'.self::REGISTER_ID, $request->getUri()->getPath());
+        $this->assertSame('test-internal-gateway-token', $request->getHeaderLine('X-Internal-Gateway-Token'));
+    }
+
+    public function testDeleteShipmentRegisterThrowsApiExceptionOnCarrierError(): void
+    {
+        $client = $this->makeMockedClient($this->makeJsonResponse(502, [
+            'code' => 'carrier_error',
+            'message' => 'Register cannot be deleted',
+        ]));
+
+        $this->expectException(ShippingApiException::class);
+        $this->expectExceptionMessage('Register cannot be deleted');
+
+        $client->deleteShipmentRegister(self::REGISTER_ID);
+    }
+
+    public function testDownloadShipmentRegisterExpectsDocument(): void
+    {
+        $client = $this->makeMockedClient(new Response(200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'attachment; filename="register-105-00012345.pdf"',
+        ], '%PDF-1.4 register'));
+
+        $document = $client->downloadShipmentRegister(self::REGISTER_ID);
+
+        $request = $client->getLastRequest();
+        $this->assertSame('GET', $request->getMethod());
+        $this->assertSame('/api/v1/registers/'.self::REGISTER_ID.'/print', $request->getUri()->getPath());
+        $this->assertSame('test-internal-gateway-token', $request->getHeaderLine('X-Internal-Gateway-Token'));
+        $this->assertSame('%PDF-1.4 register', $document->getContents());
+        $this->assertSame('application/pdf', $document->getContentType());
+        $this->assertSame('register-105-00012345.pdf', $document->getFileName());
+    }
+
     public function testRequestThrowsApiExceptionWithValidationErrors(): void
     {
         $client = $this->makeMockedClient($this->makeJsonResponse(422, [
@@ -753,5 +1294,26 @@ class ShippingHttpClientTest extends TestCase
             $this->assertSame('Connection refused', $exception->getMessage());
             $this->assertSame(0, $exception->getHttpStatus());
         }
+    }
+
+    private function makeRegisterRow(): array
+    {
+        return [
+            'id' => self::REGISTER_ID,
+            'companyId' => self::COMPANY_ID,
+            'carrier' => 'nova_poshta',
+            'number' => '105-00012345',
+            'registerDate' => '2026-12-10',
+            'createdAt' => '2026-12-10T09:00:00+00:00',
+            'shipments' => [
+                [
+                    'id' => self::SHIPMENT_ID,
+                    'orderId' => self::ORDER_ID,
+                    'orderNumber' => '12345',
+                    'trackingNumber' => '20450000000000',
+                    'status' => 'created',
+                ],
+            ],
+        ];
     }
 }

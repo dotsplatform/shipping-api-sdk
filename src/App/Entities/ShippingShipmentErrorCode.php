@@ -23,4 +23,18 @@ abstract class ShippingShipmentErrorCode
     public const string TEST_DELETE_FAILED = 'test_delete_failed';
 
     public const string CANCEL_FAILED = 'cancel_failed';
+
+    public const string UPDATE_FAILED = 'update_failed';
+
+    public const string RECREATE_FAILED = 'recreate_failed';
+
+    public const string NOT_EDITABLE = 'not_editable';
+
+    public const string POSTOMAT_SINGLE_SEAT = 'postomat_single_seat';
+
+    public const string DELIVERY_MODE_DISABLED = 'delivery_mode_disabled';
+
+    public const string RECREATE_CONFIRMATION_REQUIRED = 'recreate_confirmation_required';
+
+    public const string IN_REGISTER = 'in_register';
 }

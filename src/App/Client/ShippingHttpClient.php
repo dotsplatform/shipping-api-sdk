@@ -15,6 +15,7 @@ use Dotsplatform\ShippingApiSdk\DTO\Params\SearchSettlementsParams;
 use Dotsplatform\ShippingApiSdk\DTO\Params\SearchStreetsParams;
 use Dotsplatform\ShippingApiSdk\DTO\Params\StoreCompanyAddressCarrierSettingsParams;
 use Dotsplatform\ShippingApiSdk\DTO\Params\StoreCompanyCarrierSettingsParams;
+use Dotsplatform\ShippingApiSdk\DTO\Params\UpdateOrderShipmentParams;
 use Dotsplatform\ShippingApiSdk\DTO\Params\UpsertOrderShipmentParams;
 use Dotsplatform\ShippingApiSdk\DTO\Response\AvailableCarrier;
 use Dotsplatform\ShippingApiSdk\DTO\Response\CheckoutCarrierOption;
@@ -25,6 +26,9 @@ use Dotsplatform\ShippingApiSdk\DTO\Response\SenderCounterparty;
 use Dotsplatform\ShippingApiSdk\DTO\Response\Settlement;
 use Dotsplatform\ShippingApiSdk\DTO\Response\Shipment;
 use Dotsplatform\ShippingApiSdk\DTO\Response\ShipmentEstimate;
+use Dotsplatform\ShippingApiSdk\DTO\Response\ShipmentRegister;
+use Dotsplatform\ShippingApiSdk\DTO\Response\ShipmentUpdateResult;
+use Dotsplatform\ShippingApiSdk\DTO\Response\ShippingDocumentFile;
 use Dotsplatform\ShippingApiSdk\DTO\Response\Street;
 use Dotsplatform\ShippingApiSdk\Entities\ShippingApiErrorCode;
 use Dotsplatform\ShippingApiSdk\Exceptions\ShippingApiException;
@@ -52,6 +56,26 @@ class ShippingHttpClient extends HttpClient implements ShippingClient
     private const string ORDER_SHIPMENT_URL = '/api/v1/orders/%s/shipment';
 
     private const string ORDER_SHIPMENT_CANCEL_URL = '/api/v1/orders/%s/shipment/cancel';
+
+    private const string ORDER_SHIPMENT_DELETE_URL = '/api/v1/orders/%s/shipment/delete';
+
+    private const string ORDER_SHIPMENT_REFRESH_URL = '/api/v1/orders/%s/shipment/refresh';
+
+    private const string ORDER_SHIPMENT_DOCUMENT_URL = '/api/v1/orders/%s/shipment/documents/%s';
+
+    private const string ACCOUNT_CARRIER_COMPANIES_URL = '/api/v1/accounts/%s/carriers/%s/companies';
+
+    private const string COMPANY_REGISTERS_URL = '/api/v1/companies/%s/carriers/%s/registers';
+
+    private const string COMPANY_REGISTRABLE_SHIPMENTS_URL = '/api/v1/companies/%s/carriers/%s/registrable-shipments';
+
+    private const string REGISTER_URL = '/api/v1/registers/%s';
+
+    private const string REGISTER_SHIPMENTS_URL = '/api/v1/registers/%s/shipments';
+
+    private const string REGISTER_SHIPMENTS_REMOVE_URL = '/api/v1/registers/%s/shipments/remove';
+
+    private const string REGISTER_PRINT_URL = '/api/v1/registers/%s/print';
 
     private const string WITH_CARRIER_RESPONSE_PARAMETER = 'withCarrierResponse';
 
@@ -205,7 +229,7 @@ class ShippingHttpClient extends HttpClient implements ShippingClient
         try {
             $response = $this->get(sprintf(self::ORDER_SHIPMENT_URL, $orderId), $options);
         } catch (ShippingApiException $exception) {
-            if ($this->isShipmentNotFound($exception)) {
+            if ($this->isNotFound($exception)) {
                 return null;
             }
 
@@ -220,7 +244,7 @@ class ShippingHttpClient extends HttpClient implements ShippingClient
         try {
             $response = $this->post(sprintf(self::ORDER_SHIPMENT_CANCEL_URL, $orderId));
         } catch (ShippingApiException $exception) {
-            if ($this->isShipmentNotFound($exception)) {
+            if ($this->isNotFound($exception)) {
                 return null;
             }
 
@@ -230,7 +254,141 @@ class ShippingHttpClient extends HttpClient implements ShippingClient
         return Shipment::fromArray($response);
     }
 
-    private function isShipmentNotFound(ShippingApiException $exception): bool
+    public function updateOrderShipment(string $orderId, UpdateOrderShipmentParams $params): ShipmentUpdateResult
+    {
+        return ShipmentUpdateResult::fromArray(
+            $this->patch(sprintf(self::ORDER_SHIPMENT_URL, $orderId), [
+                'json' => $params->toRequestBody(),
+            ]),
+        );
+    }
+
+    public function deleteOrderShipment(string $orderId): Shipment
+    {
+        return Shipment::fromArray(
+            $this->post(sprintf(self::ORDER_SHIPMENT_DELETE_URL, $orderId)),
+        );
+    }
+
+    public function refreshOrderShipment(string $orderId): ?Shipment
+    {
+        try {
+            $response = $this->post(sprintf(self::ORDER_SHIPMENT_REFRESH_URL, $orderId));
+        } catch (ShippingApiException $exception) {
+            if ($this->isNotFound($exception)) {
+                return null;
+            }
+
+            throw $exception;
+        }
+
+        return Shipment::fromArray($response);
+    }
+
+    public function downloadOrderShipmentDocument(string $orderId, string $documentType): ShippingDocumentFile
+    {
+        return $this->download(sprintf(self::ORDER_SHIPMENT_DOCUMENT_URL, $orderId, $documentType));
+    }
+
+    public function findCarrierCompanyIds(string $accountId, string $carrier): array
+    {
+        $response = $this->get(sprintf(self::ACCOUNT_CARRIER_COMPANIES_URL, $accountId, $carrier));
+
+        $companyIds = [];
+        foreach ($this->extractList($response, 'companyIds') as $companyId) {
+            if (! is_string($companyId)) {
+                continue;
+            }
+
+            $companyIds[] = $companyId;
+        }
+
+        return $companyIds;
+    }
+
+    public function findCompanyRegisters(string $companyId, string $carrier): array
+    {
+        $response = $this->get(sprintf(self::COMPANY_REGISTERS_URL, $companyId, $carrier));
+
+        $registers = [];
+        foreach ($this->extractRows($response, 'items') as $row) {
+            $registers[] = ShipmentRegister::fromArray($row);
+        }
+
+        return $registers;
+    }
+
+    public function findRegistrableShipments(string $companyId, string $carrier): array
+    {
+        $response = $this->get(sprintf(self::COMPANY_REGISTRABLE_SHIPMENTS_URL, $companyId, $carrier));
+
+        $shipments = [];
+        foreach ($this->extractRows($response, 'items') as $row) {
+            $shipments[] = Shipment::fromArray($row);
+        }
+
+        return $shipments;
+    }
+
+    public function createShipmentRegister(string $companyId, string $carrier, array $shipmentIds): ShipmentRegister
+    {
+        return ShipmentRegister::fromArray(
+            $this->post(sprintf(self::COMPANY_REGISTERS_URL, $companyId, $carrier), [
+                'json' => [
+                    'shipmentIds' => $shipmentIds,
+                ],
+            ]),
+        );
+    }
+
+    public function findShipmentRegister(string $registerId): ?ShipmentRegister
+    {
+        try {
+            $response = $this->get(sprintf(self::REGISTER_URL, $registerId));
+        } catch (ShippingApiException $exception) {
+            if ($this->isNotFound($exception)) {
+                return null;
+            }
+
+            throw $exception;
+        }
+
+        return ShipmentRegister::fromArray($response);
+    }
+
+    public function addShipmentsToRegister(string $registerId, array $shipmentIds): ShipmentRegister
+    {
+        return ShipmentRegister::fromArray(
+            $this->post(sprintf(self::REGISTER_SHIPMENTS_URL, $registerId), [
+                'json' => [
+                    'shipmentIds' => $shipmentIds,
+                ],
+            ]),
+        );
+    }
+
+    public function removeShipmentsFromRegister(string $registerId, array $shipmentIds): ShipmentRegister
+    {
+        return ShipmentRegister::fromArray(
+            $this->post(sprintf(self::REGISTER_SHIPMENTS_REMOVE_URL, $registerId), [
+                'json' => [
+                    'shipmentIds' => $shipmentIds,
+                ],
+            ]),
+        );
+    }
+
+    public function deleteShipmentRegister(string $registerId): void
+    {
+        $this->delete(sprintf(self::REGISTER_URL, $registerId));
+    }
+
+    public function downloadShipmentRegister(string $registerId): ShippingDocumentFile
+    {
+        return $this->download(sprintf(self::REGISTER_PRINT_URL, $registerId));
+    }
+
+    private function isNotFound(ShippingApiException $exception): bool
     {
         if ($exception->getHttpStatus() !== self::NOT_FOUND_HTTP_STATUS) {
             return false;
@@ -259,5 +417,15 @@ class ShippingHttpClient extends HttpClient implements ShippingClient
         }
 
         return $validRows;
+    }
+
+    private function extractList(array $response, string $key): array
+    {
+        $values = $response[$key] ?? [];
+        if (! is_array($values)) {
+            return [];
+        }
+
+        return $values;
     }
 }

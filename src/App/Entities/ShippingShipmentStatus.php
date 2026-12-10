@@ -31,6 +31,10 @@ abstract class ShippingShipmentStatus
 
     public const string TEST_DELETED = 'test_deleted';
 
+    public const string DELETED = 'deleted';
+
+    public const string RECREATING = 'recreating';
+
     public const array ALL = [
         self::PENDING,
         self::SUBMISSION_FAILED,
@@ -42,6 +46,8 @@ abstract class ShippingShipmentStatus
         self::CANCELLED,
         self::PROBLEM,
         self::TEST_DELETED,
+        self::DELETED,
+        self::RECREATING,
     ];
 
     public const array FINAL_STATUSES = [

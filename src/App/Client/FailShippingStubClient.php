@@ -15,11 +15,15 @@ use Dotsplatform\ShippingApiSdk\DTO\Params\SearchSettlementsParams;
 use Dotsplatform\ShippingApiSdk\DTO\Params\SearchStreetsParams;
 use Dotsplatform\ShippingApiSdk\DTO\Params\StoreCompanyAddressCarrierSettingsParams;
 use Dotsplatform\ShippingApiSdk\DTO\Params\StoreCompanyCarrierSettingsParams;
+use Dotsplatform\ShippingApiSdk\DTO\Params\UpdateOrderShipmentParams;
 use Dotsplatform\ShippingApiSdk\DTO\Params\UpsertOrderShipmentParams;
 use Dotsplatform\ShippingApiSdk\DTO\Response\CompanyAddressCarrierSettings;
 use Dotsplatform\ShippingApiSdk\DTO\Response\CompanyCarrierSettings;
 use Dotsplatform\ShippingApiSdk\DTO\Response\Shipment;
 use Dotsplatform\ShippingApiSdk\DTO\Response\ShipmentEstimate;
+use Dotsplatform\ShippingApiSdk\DTO\Response\ShipmentRegister;
+use Dotsplatform\ShippingApiSdk\DTO\Response\ShipmentUpdateResult;
+use Dotsplatform\ShippingApiSdk\DTO\Response\ShippingDocumentFile;
 use Dotsplatform\ShippingApiSdk\Entities\ShippingApiErrorCode;
 use Dotsplatform\ShippingApiSdk\Exceptions\ShippingApiException;
 
@@ -101,6 +105,71 @@ class FailShippingStubClient implements ShippingClient
     }
 
     public function cancelOrderShipment(string $orderId): ?Shipment
+    {
+        $this->fail();
+    }
+
+    public function updateOrderShipment(string $orderId, UpdateOrderShipmentParams $params): ShipmentUpdateResult
+    {
+        $this->fail();
+    }
+
+    public function deleteOrderShipment(string $orderId): Shipment
+    {
+        $this->fail();
+    }
+
+    public function refreshOrderShipment(string $orderId): ?Shipment
+    {
+        $this->fail();
+    }
+
+    public function downloadOrderShipmentDocument(string $orderId, string $documentType): ShippingDocumentFile
+    {
+        $this->fail();
+    }
+
+    public function findCarrierCompanyIds(string $accountId, string $carrier): array
+    {
+        $this->fail();
+    }
+
+    public function findCompanyRegisters(string $companyId, string $carrier): array
+    {
+        $this->fail();
+    }
+
+    public function findRegistrableShipments(string $companyId, string $carrier): array
+    {
+        $this->fail();
+    }
+
+    public function createShipmentRegister(string $companyId, string $carrier, array $shipmentIds): ShipmentRegister
+    {
+        $this->fail();
+    }
+
+    public function findShipmentRegister(string $registerId): ?ShipmentRegister
+    {
+        $this->fail();
+    }
+
+    public function addShipmentsToRegister(string $registerId, array $shipmentIds): ShipmentRegister
+    {
+        $this->fail();
+    }
+
+    public function removeShipmentsFromRegister(string $registerId, array $shipmentIds): ShipmentRegister
+    {
+        $this->fail();
+    }
+
+    public function deleteShipmentRegister(string $registerId): void
+    {
+        $this->fail();
+    }
+
+    public function downloadShipmentRegister(string $registerId): ShippingDocumentFile
     {
         $this->fail();
     }
