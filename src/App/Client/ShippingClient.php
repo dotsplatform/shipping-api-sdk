@@ -30,6 +30,7 @@ use Dotsplatform\ShippingApiSdk\DTO\Response\ShipmentRegister;
 use Dotsplatform\ShippingApiSdk\DTO\Response\ShipmentUpdateResult;
 use Dotsplatform\ShippingApiSdk\DTO\Response\ShippingDocumentFile;
 use Dotsplatform\ShippingApiSdk\DTO\Response\Street;
+use Dotsplatform\ShippingApiSdk\DTO\Response\CompanyIntegrationCheck;
 
 interface ShippingClient
 {
@@ -65,6 +66,8 @@ interface ShippingClient
      * @return SenderCounterparty[]
      */
     public function findCompanySenderOptions(string $companyId, string $carrier): array;
+
+    public function checkCompanyIntegration(string $companyId, string $carrier): CompanyIntegrationCheck;
 
     public function findCompanyAddressCarrierSettings(
         string $companyAddressId,

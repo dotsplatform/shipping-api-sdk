@@ -23,6 +23,13 @@ class FailShippingStubClientTest extends TestCase
         (new FailShippingStubClient())->getAvailableCarriers();
     }
 
+    public function testCheckCompanyIntegrationThrowsApiException(): void
+    {
+        $this->expectException(ShippingApiException::class);
+
+        (new FailShippingStubClient())->checkCompanyIntegration('company-id', 'nova_poshta');
+    }
+
     public function testCancelOrderShipmentThrowsApiException(): void
     {
         $this->expectException(ShippingApiException::class);

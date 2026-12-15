@@ -340,6 +340,37 @@ class ShippingHttpClientTest extends TestCase
         $this->assertSame('380631234567', $counterparties[0]->getContacts()[0]->getPhone());
     }
 
+    public function testCheckCompanyIntegrationExpectsPostAndMappedItems(): void
+    {
+        $client = $this->makeMockedClient($this->makeJsonResponse(200, [
+            'items' => [
+                ['code' => 'api_key', 'status' => 'ok', 'reason' => null, 'companyAddressId' => null, 'message' => null],
+                [
+                    'code' => 'payment_control',
+                    'status' => 'failed',
+                    'reason' => 'payment_control_unavailable',
+                    'companyAddressId' => null,
+                    'message' => null,
+                ],
+                ['code' => 'sender_point', 'status' => 'ok', 'reason' => null, 'companyAddressId' => self::COMPANY_ADDRESS_ID, 'message' => null],
+            ],
+        ]));
+
+        $check = $client->checkCompanyIntegration(self::COMPANY_ID, 'nova_poshta');
+
+        $this->assertSame('POST', $client->getLastRequest()->getMethod());
+        $this->assertSame(
+            '/api/v1/companies/'.self::COMPANY_ID.'/carriers/nova_poshta/integration-check',
+            $client->getLastRequest()->getUri()->getPath(),
+        );
+        $items = $check->getItems();
+        $this->assertCount(3, $items);
+        $this->assertSame('payment_control', $items[1]->getCode());
+        $this->assertSame('failed', $items[1]->getStatus());
+        $this->assertSame('payment_control_unavailable', $items[1]->getReason());
+        $this->assertSame(self::COMPANY_ADDRESS_ID, $items[2]->getCompanyAddressId());
+    }
+
     public function testFindCompanyAddressCarrierSettingsExpectsMappedSettings(): void
     {
         $client = $this->makeMockedClient($this->makeJsonResponse(200, [

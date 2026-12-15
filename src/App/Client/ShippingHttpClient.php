@@ -32,6 +32,7 @@ use Dotsplatform\ShippingApiSdk\DTO\Response\ShippingDocumentFile;
 use Dotsplatform\ShippingApiSdk\DTO\Response\Street;
 use Dotsplatform\ShippingApiSdk\Entities\ShippingApiErrorCode;
 use Dotsplatform\ShippingApiSdk\Exceptions\ShippingApiException;
+use Dotsplatform\ShippingApiSdk\DTO\Response\CompanyIntegrationCheck;
 
 class ShippingHttpClient extends HttpClient implements ShippingClient
 {
@@ -46,6 +47,8 @@ class ShippingHttpClient extends HttpClient implements ShippingClient
     private const string COMPANY_CARRIER_SETTINGS_URL = '/api/v1/companies/%s/carriers/%s/settings';
 
     private const string COMPANY_SENDER_OPTIONS_URL = '/api/v1/companies/%s/carriers/%s/sender-options';
+
+    private const string COMPANY_INTEGRATION_CHECK_URL = '/api/v1/companies/%s/carriers/%s/integration-check';
 
     private const string COMPANY_ADDRESS_CARRIER_SETTINGS_URL = '/api/v1/company-addresses/%s/carriers/%s/settings';
 
@@ -164,6 +167,13 @@ class ShippingHttpClient extends HttpClient implements ShippingClient
         }
 
         return $counterparties;
+    }
+
+    public function checkCompanyIntegration(string $companyId, string $carrier): CompanyIntegrationCheck
+    {
+        return CompanyIntegrationCheck::fromArray(
+            $this->post(sprintf(self::COMPANY_INTEGRATION_CHECK_URL, $companyId, $carrier)),
+        );
     }
 
     public function findCompanyAddressCarrierSettings(

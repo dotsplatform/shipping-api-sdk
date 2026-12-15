@@ -113,6 +113,16 @@ class SuccessShippingStubClientTest extends TestCase
         $this->assertNotSame('', $document->getContents());
     }
 
+    public function testCheckCompanyIntegrationExpectsOkItems(): void
+    {
+        $items = (new SuccessShippingStubClient())->checkCompanyIntegration('company-id', 'nova_poshta')->getItems();
+
+        $this->assertNotEmpty($items);
+        foreach ($items as $item) {
+            $this->assertSame('ok', $item->getStatus());
+        }
+    }
+
     public function testFindCarrierCompanyIdsExpectsEmptyList(): void
     {
         $this->assertSame([], (new SuccessShippingStubClient())->findCarrierCompanyIds('account-id', 'nova_poshta'));

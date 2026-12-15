@@ -17,6 +17,8 @@ class ShipmentError extends DTO
 
     protected ?string $message = null;
 
+    protected ?string $reason = null;
+
     public function getCode(): string
     {
         return $this->code;
@@ -25,5 +27,10 @@ class ShipmentError extends DTO
     public function getMessage(): ?string
     {
         return $this->message;
+    }
+
+    public function getReason(): ?string
+    {
+        return $this->reason;
     }
 }

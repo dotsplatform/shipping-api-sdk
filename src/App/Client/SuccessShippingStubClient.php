@@ -29,6 +29,9 @@ use Dotsplatform\ShippingApiSdk\Entities\ShippingCarrier;
 use Dotsplatform\ShippingApiSdk\Entities\ShippingPayerType;
 use Dotsplatform\ShippingApiSdk\Entities\ShippingShipmentOperation;
 use Dotsplatform\ShippingApiSdk\Entities\ShippingShipmentStatus;
+use Dotsplatform\ShippingApiSdk\DTO\Response\CompanyIntegrationCheck;
+use Dotsplatform\ShippingApiSdk\Entities\ShippingIntegrationCheckItemCode;
+use Dotsplatform\ShippingApiSdk\Entities\ShippingIntegrationCheckItemStatus;
 
 class SuccessShippingStubClient implements ShippingClient
 {
@@ -112,6 +115,23 @@ class SuccessShippingStubClient implements ShippingClient
     public function findCompanySenderOptions(string $companyId, string $carrier): array
     {
         return [];
+    }
+
+    public function checkCompanyIntegration(string $companyId, string $carrier): CompanyIntegrationCheck
+    {
+        $items = [];
+        $codes = [
+            ShippingIntegrationCheckItemCode::API_KEY,
+            ShippingIntegrationCheckItemCode::SENDER_COUNTERPARTY,
+            ShippingIntegrationCheckItemCode::SENDER_TYPE,
+            ShippingIntegrationCheckItemCode::CONTACT_PERSON,
+            ShippingIntegrationCheckItemCode::PAYMENT_CONTROL,
+        ];
+        foreach ($codes as $code) {
+            $items[] = ['code' => $code, 'status' => ShippingIntegrationCheckItemStatus::OK];
+        }
+
+        return CompanyIntegrationCheck::fromArray(['items' => $items]);
     }
 
     public function findCompanyAddressCarrierSettings(

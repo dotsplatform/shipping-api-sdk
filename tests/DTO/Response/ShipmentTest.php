@@ -49,4 +49,33 @@ class ShipmentTest extends TestCase
         $this->assertFalse($shipment->isPrinted());
         $this->assertFalse($shipment->isInRegister());
     }
+
+    public function testFromArrayExpectsLastErrorReason(): void
+    {
+        $shipment = Shipment::fromArray([
+            'id' => 'shipment-id',
+            'orderId' => 'order-id',
+            'status' => 'submission_failed',
+            'lastError' => [
+                'code' => 'settings_incomplete',
+                'message' => 'Nova Poshta refused payment control',
+                'reason' => 'payment_control_unavailable',
+            ],
+        ]);
+
+        $this->assertSame('settings_incomplete', $shipment->getLastError()?->getCode());
+        $this->assertSame('payment_control_unavailable', $shipment->getLastError()?->getReason());
+    }
+
+    public function testFromArrayExpectsNullReasonWhenServiceOmitsIt(): void
+    {
+        $shipment = Shipment::fromArray([
+            'id' => 'shipment-id',
+            'orderId' => 'order-id',
+            'status' => 'submission_failed',
+            'lastError' => ['code' => 'carrier_error', 'message' => 'Some carrier error'],
+        ]);
+
+        $this->assertNull($shipment->getLastError()?->getReason());
+    }
 }

@@ -26,6 +26,7 @@ use Dotsplatform\ShippingApiSdk\DTO\Response\ShipmentUpdateResult;
 use Dotsplatform\ShippingApiSdk\DTO\Response\ShippingDocumentFile;
 use Dotsplatform\ShippingApiSdk\Entities\ShippingApiErrorCode;
 use Dotsplatform\ShippingApiSdk\Exceptions\ShippingApiException;
+use Dotsplatform\ShippingApiSdk\DTO\Response\CompanyIntegrationCheck;
 
 class FailShippingStubClient implements ShippingClient
 {
@@ -65,6 +66,11 @@ class FailShippingStubClient implements ShippingClient
     }
 
     public function findCompanySenderOptions(string $companyId, string $carrier): array
+    {
+        $this->fail();
+    }
+
+    public function checkCompanyIntegration(string $companyId, string $carrier): CompanyIntegrationCheck
     {
         $this->fail();
     }
