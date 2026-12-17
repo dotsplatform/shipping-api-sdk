@@ -17,6 +17,7 @@ use Dotsplatform\ShippingApiSdk\DTO\Params\StoreCompanyAddressCarrierSettingsPar
 use Dotsplatform\ShippingApiSdk\DTO\Params\StoreCompanyCarrierSettingsParams;
 use Dotsplatform\ShippingApiSdk\DTO\Params\UpdateOrderShipmentParams;
 use Dotsplatform\ShippingApiSdk\DTO\Params\UpsertOrderShipmentParams;
+use Dotsplatform\ShippingApiSdk\Entities\ShippingPayerType;
 use Dotsplatform\ShippingApiSdk\Entities\ShippingApiErrorCode;
 use Dotsplatform\ShippingApiSdk\Exceptions\ShippingApiException;
 use Dotsplatform\ShippingApiSdk\Exceptions\ShippingInvalidCredentialsException;
@@ -603,12 +604,50 @@ class ShippingHttpClientTest extends TestCase
             // Guzzle encodes JSON without JSON_PRESERVE_ZERO_FRACTION, so a whole float arrives as an integer.
             'declaredValue' => 1250,
             'paymentControlAmount' => null,
+            'payerType' => null,
         ], $client->getLastRequestBody());
         $this->assertSame('submission_failed', $shipment->getStatus());
         $this->assertSame('20000900746', $shipment->getLastError()?->getCode());
         $this->assertSame('Recipient phone is invalid', $shipment->getLastError()?->getMessage());
         $this->assertNull($shipment->getTrackingNumber());
         $this->assertNull($shipment->getCarrierResponse());
+    }
+
+    public function testUpsertOrderShipmentExpectsPayerTypeInBody(): void
+    {
+        $client = $this->makeMockedClient($this->makeJsonResponse(200, [
+            'id' => '019a0000-0000-7000-8000-00000000e001',
+            'orderId' => self::ORDER_ID,
+            'carrier' => 'nova_poshta',
+            'deliveryMode' => 'pickup_point',
+            'status' => 'created',
+            'trackingNumber' => '20450000000000',
+            'lastError' => null,
+            'isTestMode' => false,
+            'createdAt' => '2026-11-27T12:00:00+00:00',
+        ]));
+
+        $client->upsertOrderShipment(self::ORDER_ID, UpsertOrderShipmentParams::fromArray([
+            'accountId' => self::ACCOUNT_ID,
+            'companyId' => self::COMPANY_ID,
+            'companyAddressId' => self::COMPANY_ADDRESS_ID,
+            'orderNumber' => '12345',
+            'carrier' => 'nova_poshta',
+            'deliveryMode' => 'pickup_point',
+            'destination' => [
+                'settlement' => ['id' => 'settlement-ref', 'name' => 'Київ', 'label' => 'м. Київ'],
+                'pickupPoint' => ['id' => 'warehouse-ref', 'number' => '1'],
+            ],
+            'recipient' => [
+                'lastName' => 'Шевченко',
+                'firstName' => 'Тарас',
+                'phone' => '380631234567',
+            ],
+            'declaredValue' => 1250.0,
+            'payerType' => ShippingPayerType::SENDER,
+        ]));
+
+        $this->assertSame('sender', $client->getLastRequestBody()['payerType']);
     }
 
     public function testFindOrderShipmentExpectsMappedShipment(): void

@@ -33,6 +33,8 @@ class UpsertOrderShipmentParams extends DTO
 
     protected ?float $paymentControlAmount = null;
 
+    protected ?string $payerType = null;
+
     public function getAccountId(): string
     {
         return $this->accountId;
@@ -81,5 +83,10 @@ class UpsertOrderShipmentParams extends DTO
     public function getPaymentControlAmount(): ?float
     {
         return $this->paymentControlAmount;
+    }
+
+    public function getPayerType(): ?string
+    {
+        return $this->payerType;
     }
 }
